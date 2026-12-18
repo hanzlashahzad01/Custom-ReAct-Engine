@@ -17,10 +17,6 @@ except ImportError:
     requests = None
 
 
-# ==============================================================================
-# 1. Calculator Tool (Safe AST-based math evaluator)
-# ==============================================================================
-
 class CalculatorTool:
     """Safely evaluates mathematical expressions without using unsafe eval()."""
 
@@ -117,10 +113,6 @@ class CalculatorTool:
                 "error": f"Invalid math syntax: '{clean_expr}' ({str(e)})"
             }
 
-
-# ==============================================================================
-# 2. Country API Tool (REST Countries API + Offline Mock Cache)
-# ==============================================================================
 
 class CountryAPITool:
     """Fetches details about a country via the REST Countries API with error handling."""
@@ -368,10 +360,6 @@ class CountryAPITool:
             "source": "offline_database"
         }
 
-
-# ==============================================================================
-# 3. Tool Registry
-# ==============================================================================
 
 AVAILABLE_TOOLS = {
     CalculatorTool.NAME: CalculatorTool(),
