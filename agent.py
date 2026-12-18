@@ -1,9 +1,3 @@
-"""
-agent.py - Custom ReAct (Reason + Act + Observe + Reflect) Engine
-Coordinates the reasoning loop, tool execution, observation parsing,
-and reflection/error-recovery mechanism.
-"""
-
 import re
 import sys
 from typing import Dict, Any, List, Optional
@@ -12,15 +6,7 @@ from reflection import ReflectionEngine, ReflectionResult
 
 
 class ReActAgent:
-    """
-    ReAct Agent orchestrating:
-    1. Reason: Analyzes the question and plans the next step.
-    2. Act: Dispatches call to the appropriate tool.
-    3. Observe: Collects tool output.
-    4. Reflect: Evaluates observation validity and handles error recovery.
-    5. Final Answer: Synthesizes final response for the user.
-    """
-
+   
     def __init__(self, max_iterations: int = 3, verbose: bool = True):
         self.max_iterations = max_iterations
         self.verbose = verbose
@@ -64,8 +50,7 @@ class ReActAgent:
         Examines user query and conversation context to select an action.
         """
         query_lower = query.lower()
-
-        # Check if previous reflection requested a specific retry
+        
         if context:
             last_step = context[-1]
             last_reflection = last_step.get("reflection")
@@ -76,7 +61,6 @@ class ReActAgent:
                     "action_input": last_reflection["suggested_input"]
                 }
 
-        # 1. Math / Calculator reasoning
         math_expr = self._extract_math_expression(query)
         if math_expr or any(k in query_lower for k in ["calculate", "multiply", "divide", "add", "subtract", "+", "-", "*", "/", "×"]):
             expr = math_expr if math_expr else query
@@ -86,7 +70,6 @@ class ReActAgent:
                 "action_input": expr
             }
 
-        # 2. Country / REST API reasoning
         if any(k in query_lower for k in ["country", "pakistan", "capital", "population", "information about", "info about", "about "]):
             country = self._extract_country_name(query)
             return {
@@ -95,7 +78,6 @@ class ReActAgent:
                 "action_input": country or query
             }
 
-        # Default fallback
         return {
             "thought": "General query detected. Attempting information retrieval via knowledge tool.",
             "action": "country_api",
@@ -142,7 +124,6 @@ class ReActAgent:
         while iteration < self.max_iterations:
             iteration += 1
 
-            # 1. REASON (Thought)
             reasoning = self.reason(query, trajectory)
             thought = reasoning["thought"]
             action = reasoning["action"]
@@ -153,7 +134,6 @@ class ReActAgent:
                 print(f"- Reason: {thought}")
                 print(f"- Act: Calling tool '{action}' with input '{action_input}'")
 
-            # 2. ACT
             tool = get_tool(action)
             if not tool:
                 observation = {"success": False, "error": f"Tool '{action}' not found in registry."}
@@ -164,7 +144,6 @@ class ReActAgent:
                 else:
                     observation = tool.execute(action_input)
 
-            # 3. OBSERVE
             if self.verbose:
                 if observation.get("success"):
                     obs_summary = observation.get("result") if "result" in observation else observation.get("data", {}).get("name", "Data received")
@@ -172,7 +151,6 @@ class ReActAgent:
                 else:
                     print(f"- Observe: Error received: {observation.get('error')}")
 
-            # 4. REFLECT
             reflection: ReflectionResult = self.reflection_engine.reflect(
                 tool_name=action,
                 query=query,
@@ -194,7 +172,6 @@ class ReActAgent:
             }
             trajectory.append(step_record)
 
-            # 5. DECIDE NEXT STEP
             if reflection.is_valid:
                 final_answer = self.format_final_answer(query, action, observation)
                 if self.verbose:
@@ -209,7 +186,6 @@ class ReActAgent:
                     "trajectory": trajectory
                 }
             
-            # Check if retry is suggested
             if reflection.status == "RETRY_SUGGESTED":
                 if self.verbose:
                     print(f"-> Recovery Action: Error analyze karke retry karega: '{reflection.suggested_tool}' ('{reflection.suggested_input}')")
@@ -230,8 +206,6 @@ class ReActAgent:
                     "trajectory": trajectory
                 }
 
-        # Max iterations reached without valid answer
-        exhausted_answer = "Max reasoning iterations reached without verified resolution."
         if self.verbose:
             print(f"Final Answer: {exhausted_answer}")
         return {
