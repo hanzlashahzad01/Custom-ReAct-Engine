@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Custom ReAct Engine</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --reason-bg: #eff6ff;
+      --reason-text: #1d4ed8;
+      --act-bg: #f5f3ff;
+      --act-text: #6d28d9;
+      --observe-bg: #fffbeb;
+      --observe-text: #b45309;
+      --ok-bg: #ecfdf5;
+      --ok-border: #a7f3d0;
+      --ok-text: #047857;
+      --warn-bg: #fff7ed;
+      --warn-border: #fed7aa;
+      --warn-text: #c2410c;
+      --err-bg: #fef2f2;
+      --err-border: #fecaca;
+      --err-text: #b91c1c;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 28px 16px 60px;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 1.9rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #0f172a;
+    }
+
+    header p {
+      color: var(--muted);
+      margin-top: 4px;
+      font-size: 0.98rem;
+    }
+
+    .pipeline {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .pipe-step {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+
+    .pipe-reason { background: var(--reason-bg); color: var(--reason-text); }
+    .pipe-act { background: var(--act-bg); color: var(--act-text); }
+    .pipe-observe { background: var(--observe-bg); color: var(--observe-text); }
+    .pipe-reflect { background: var(--ok-bg); color: var(--ok-text); }
+    .pipe-answer { background: #e2e8f0; color: #334155; }
+    .pipe-arrow { color: #94a3b8; font-weight: 700; font-size: 0.85rem; }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      margin-bottom: 18px;
+    }
+
+    /* Input form */
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 12px 14px;
+      font-size: 0.98rem;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    button.btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 22px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+
+    button.btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    button.btn-primary:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .options-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    label.checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .btn-clear {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .btn-clear:hover {
+      background: #f8fafc;
+      color: var(--text);
+    }
+
+    /* Quick example chips */
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+      align-items: center;
+    }
+
+    .examples-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 600;
+      margin-right: 4px;
+    }
+
+    .chip {
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      color: #334155;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .chip:hover {
+      background: #e2e8f0;
+      border-color: #cbd5e1;
+    }
+
+    /* Loading */
+    .loading {
+      display: none;
+      text-align: center;
+      color: var(--muted);
+      padding: 20px 0;
+      font-size: 0.95rem;
+    }
+
+    .spinner {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid #cbd5e1;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Result area */
+    #results {
+      display: none;
+    }
+
+    .answer-card {
+      border-width: 1.5px;
+    }
+
+    .answer-card.success {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+    }
+
+    .answer-card.error {
+      background: var(--err-bg);
+      border-color: var(--err-border);
+    }
+
+    .answer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .answer-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .answer-card.success .answer-title { color: var(--ok-text); }
+    .answer-card.error .answer-title { color: var(--err-text); }
+
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .answer-text {
+      white-space: pre-wrap;
+      font-size: 1rem;
+      font-weight: 500;
+      color: #0f172a;
+    }
+
+    .calc-result {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--ok-text);
+    }
+
+    /* Structured country grid */
+    .country-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .country-item {
+      background: #ffffff;
+      border: 1px solid var(--ok-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .country-item-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .country-item-value {
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: #0f172a;
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    /* Trajectory steps */
+    .section-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin: 22px 0 10px;
+    }
+
+    .iteration-card {
+      padding: 16px 18px;
+    }
+
+    .iteration-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .iteration-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .status-pill {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .status-VALID { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+    .status-RETRY_SUGGESTED { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+    .status-FAILED { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--err-border); }
+
+    .step-row {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 12px;
+      align-items: start;
+      padding: 8px 0;
+      border-bottom: 1px dashed #e2e8f0;
+    }
+
+    .step-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .step-tag {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .tag-reason { background: var(--reason-bg); color: var(--reason-text); }
+    .tag-act { background: var(--act-bg); color: var(--act-text); }
+    .tag-observe { background: var(--observe-bg); color: var(--observe-text); }
+    .tag-reflect { background: var(--ok-bg); color: var(--ok-text); }
+    .tag-reflect.warn { background: var(--warn-bg); color: var(--warn-text); }
+    .tag-reflect.err { background: var(--err-bg); color: var(--err-text); }
+
+    .step-content {
+      font-size: 0.92rem;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    code {
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.85em;
+    }
+
+    /* Raw JSON toggle */
+    details {
+      margin-top: 12px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    pre.json-box {
+      margin-top: 10px;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px;
+      border-radius: 10px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.8rem;
+      overflow-x: auto;
+      max-height: 320px;
+    }
+
+    .error-banner {
+      display: none;
+      background: var(--err-bg);
+      border: 1px solid var(--err-border);
+      color: var(--err-text);
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 600px) {
+      .input-row { flex-direction: column; }
+      .step-row { grid-template-columns: 1fr; gap: 6px; }
+      .step-tag { width: fit-content; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Custom ReAct Engine</h1>
+      <p>Interactive UI for the Python Reason + Act + Observe + Reflect Agent</p>
+      <div class="pipeline">
+        <span class="pipe-step pipe-reason">1. Reason</span>
+        <span class="pipe-arrow">&rarr;</span>
+        <span class="pipe-step pipe-act">2. Act</span>
+        <span class="pipe-arrow">&rarr;</span>
+        <span class="pipe-step pipe-observe">3. Observe</span>
+        <span class="pipe-arrow">&rarr;</span>
+        <span class="pipe-step pipe-reflect">4. Reflect</span>
+        <span class="pipe-arrow">&rarr;</span>
+        <span class="pipe-step pipe-answer">Final Answer</span>
+      </div>
+    </header>
+
+    <div class="card">
+      <form id="queryForm">
+        <div class="input-row">
+          <input
+            type="text"
+            id="queryInput"
+            placeholder="Ask a math or country question (e.g. What is 25 × 4? or Tell me information about Pakistan.)"
+            autocomplete="off"
+          />
+          <button type="submit" id="runBtn" class="btn-primary">Run Agent</button>
+        </div>
+
+        <div class="options-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="simulateError" />
+            Simulate initial API error (Demo Reflection &amp; Retry)
+          </label>
+          <button type="button" id="clearBtn" class="btn-clear">Clear</button>
+        </div>
+      </form>
+
+      <div class="examples">
+        <span class="examples-label">Try:</span>
+        <button type="button" class="chip" data-query="What is 25 × 4?" data-sim="false">25 × 4 (Calculator)</button>
+        <button type="button" class="chip" data-query="What is 10 / 0?" data-sim="false">10 / 0 (Zero Division)</button>
+        <button type="button" class="chip" data-query="Tell me information about Pakistan." data-sim="false">Info about Pakistan</button>
+        <button type="button" class="chip" data-query="Tell me information about Pakistan." data-sim="true">Error Recovery Demo</button>
+      </div>
+    </div>
+
+    <div id="errorBanner" class="error-banner"></div>
+
+    <div id="loading" class="loading">
+      <span class="spinner"></span> Running ReAct loop...
+    </div>
+
+    <div id="results">
+      <div id="answerCard" class="card answer-card">
+        <div class="answer-header">
+          <span class="answer-title">Final Answer</span>
+          <span id="iterationBadge" class="badge"></span>
+        </div>
+        <div id="answerBody"></div>
+      </div>
+
+      <h2 class="section-title">ReAct Loop Trace (Step-by-Step)</h2>
+      <div id="trajectoryList"></div>
+
+      <div class="card">
+        <details>
+          <summary>View Raw JSON Response (Backend Output)</summary>
+          <pre id="rawJson" class="json-box"></pre>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("queryForm");
+    const queryInput = document.getElementById("queryInput");
+    const simulateError = document.getElementById("simulateError");
+    const runBtn = document.getElementById("runBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const loading = document.getElementById("loading");
+    const errorBanner = document.getElementById("errorBanner");
+    const results = document.getElementById("results");
+    const answerCard = document.getElementById("answerCard");
+    const iterationBadge = document.getElementById("iterationBadge");
+    const answerBody = document.getElementById("answerBody");
+    const trajectoryList = document.getElementById("trajectoryList");
+    const rawJson = document.getElementById("rawJson");
+
+    // Quick-fill example buttons
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        queryInput.value = chip.dataset.query;
+        simulateError.checked = chip.dataset.sim === "true";
+        runQuery();
+      });
+    });
+
+    clearBtn.addEventListener("click", () => {
+      queryInput.value = "";
+      simulateError.checked = false;
+      errorBanner.style.display = "none";
+      results.style.display = "none";
+      queryInput.focus();
+    });
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      runQuery();
+    });
+
+    function escapeHtml(value) {
+      const div = document.createElement("div");
+      div.textContent = value == null ? "" : String(value);
+      return div.innerHTML;
+    }
+
+    function formatNumberOrText(value) {
+      if (typeof value === "number") return value.toLocaleString();
+      return value == null ? "Unknown" : String(value);
+    }
+
+    async function runQuery() {
+      const query = queryInput.value.trim();
+      if (!query) {
+        showError("Please enter a question before running the agent.");
+        return;
+      }
+
+      errorBanner.style.display = "none";
+      results.style.display = "none";
+      loading.style.display = "block";
+      runBtn.disabled = true;
+
+      try {
+        const response = await fetch("/api/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            query: query,
+            simulate_error: simulateError.checked
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          showError(data.error || "Something went wrong on the server.");
+          return;
+        }
+
+        renderResults(data);
+      } catch (err) {
+        showError("Could not reach Flask server. Make sure app.py is running.");
+      } finally {
+        loading.style.display = "none";
+        runBtn.disabled = false;
+      }
+    }
+
+    function showError(message) {
+      errorBanner.textContent = message;
+      errorBanner.style.display = "block";
+    }
+
+    function renderAnswer(data) {
+      const lastStep = (data.trajectory || [])[data.trajectory.length - 1];
+      const obs = lastStep ? lastStep.observation : null;
+
+      answerCard.className = "card answer-card " + (data.success ? "success" : "error");
+      const count = data.iterations || 0;
+      const label = count === 1 ? "1 iteration" : count + " iterations";
+      iterationBadge.textContent = data.success
+        ? (count > 1 ? "Recovered in " + label : "Completed in " + label)
+        : "Stopped after " + label;
+
+      // Calculator result
+      if (data.success && lastStep && lastStep.action === "calculator" && obs && obs.result != null) {
+        answerBody.innerHTML = `<div class="calc-result">${escapeHtml(obs.result)}</div>`;
+        return;
+      }
+
+      // Country API structured card
+      if (data.success && lastStep && lastStep.action === "country_api" && obs && obs.data) {
+        const c = obs.data;
+        const langs = Array.isArray(c.languages) ? (c.languages.join(", ") || "Unknown") : (c.languages || "Unknown");
+        const currs = Array.isArray(c.currencies) ? (c.currencies.join(", ") || "Unknown") : (c.currencies || "Unknown");
+        const areaText = c.area_km2 != null ? `${formatNumberOrText(c.area_km2)} km²` : "Unknown";
+
+        answerBody.innerHTML = `
+          <div style="font-size:1.15rem;font-weight:700;margin-bottom:8px;">${escapeHtml(c.country || c.name || "Country Information")}</div>
+          <div class="country-grid">
+            <div class="country-item"><div class="country-item-label">Capital</div><div class="country-item-value">${escapeHtml(c.capital || "Unknown")}</div></div>
+            <div class="country-item"><div class="country-item-label">Region</div><div class="country-item-value">${escapeHtml(c.region || "Unknown")}</div></div>
+            <div class="country-item"><div class="country-item-label">Population</div><div class="country-item-value">${escapeHtml(formatNumberOrText(c.population))}</div></div>
+            <div class="country-item"><div class="country-item-label">Area</div><div class="country-item-value">${escapeHtml(areaText)}</div></div>
+            <div class="country-item"><div class="country-item-label">Languages</div><div class="country-item-value">${escapeHtml(langs)}</div></div>
+            <div class="country-item"><div class="country-item-label">Currencies</div><div class="country-item-value">${escapeHtml(currs)}</div></div>
+          </div>
+        `;
+        return;
+      }
+
+      // Fallback text answer (errors or other tools)
+      answerBody.innerHTML = `<div class="answer-text">${escapeHtml(data.final_answer)}</div>`;
+    }
+
+    function renderTrajectory(steps) {
+      trajectoryList.innerHTML = "";
+      (steps || []).forEach((step) => {
+        const obs = step.observation || {};
+        const ref = step.reflection || {};
+        const status = ref.status || "UNKNOWN";
+
+        let obsText = "";
+        if (obs.success) {
+          if (obs.result !== undefined && obs.result !== null) {
+            obsText = `Success &rarr; Result: <code>${escapeHtml(obs.result)}</code>`;
+          } else if (obs.data) {
+            const name = obs.data.country || obs.data.name || "Data received";
+            obsText = `Success &rarr; Received data for <strong>${escapeHtml(name)}</strong>`;
+          } else {
+            obsText = "Success &rarr; Output received.";
+          }
+        } else {
+          obsText = `Error &rarr; ${escapeHtml(obs.error || "Unknown error")}`;
+        }
+
+        const reflectClass = status === "VALID" ? "" : (status === "RETRY_SUGGESTED" ? "warn" : "err");
+        const retryNote = status === "RETRY_SUGGESTED" && ref.suggested_tool
+          ? `<div style="margin-top:4px;font-size:0.84rem;color:#c2410c;">Next action: Retry <code>${escapeHtml(ref.suggested_tool)}</code> with <code>${escapeHtml(ref.suggested_input)}</code></div>`
+          : "";
+
+        const card = document.createElement("div");
+        card.className = "card iteration-card";
+        card.innerHTML = `
+          <div class="iteration-head">
+            <span class="iteration-title">Iteration ${escapeHtml(step.iteration)}</span>
+            <span class="status-pill status-${escapeHtml(status)}">${escapeHtml(status)}</span>
+          </div>
+          <div class="step-row">
+            <span class="step-tag tag-reason">1. Reason</span>
+            <div class="step-content">${escapeHtml(step.thought)}</div>
+          </div>
+          <div class="step-row">
+            <span class="step-tag tag-act">2. Act</span>
+            <div class="step-content">Tool: <code>${escapeHtml(step.action)}</code> &nbsp;|&nbsp; Input: <code>${escapeHtml(step.action_input)}</code></div>
+          </div>
+          <div class="step-row">
+            <span class="step-tag tag-observe">3. Observe</span>
+            <div class="step-content">${obsText}</div>
+          </div>
+          <div class="step-row">
+            <span class="step-tag tag-reflect ${reflectClass}">4. Reflect</span>
+            <div class="step-content">${escapeHtml(ref.critique)}${retryNote}</div>
+          </div>
+        `;
+        trajectoryList.appendChild(card);
+      });
+    }
+
+    function renderResults(data) {
+      renderAnswer(data);
+      renderTrajectory(data.trajectory);
+      rawJson.textContent = JSON.stringify(data, null, 2);
+      results.style.display = "block";
+    }
+  </script>
+</body>
+</html>

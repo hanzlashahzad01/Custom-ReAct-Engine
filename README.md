@@ -42,13 +42,33 @@ flowchart TD
 ```text
 Custom-ReAct-Engine/
 │
+├── app.py               # Flask web server connecting UI to ReActAgent
+├── templates/
+│   └── index.html       # Simple, viva-friendly web UI
 ├── main.py              # CLI entry point, menu, and automated test runners
-├── tools.py             # Calculator (AST safe evaluation) and Country API tools
+├── tools.py             # Calculator and Country API tools
 ├── reflection.py        # Error detection, output validation, and recovery strategies
 ├── agent.py             # ReAct control loop (Reason -> Act -> Observe -> Reflect)
 ├── requirements.txt     # Python dependencies
+├── run.bat              # Run CLI on Windows
+├── run_ui.bat           # Run Web UI on Windows
 └── README.md            # Complete project documentation & Viva preparation guide
 ```
+
+---
+
+## 🚀 How to Run the Web UI
+
+1. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+2. Start the Flask web server:
+   ```bash
+   python app.py
+   ```
+   (Or double-click `run_ui.bat` on Windows.)
+3. Open your browser at `http://127.0.0.1:5000`.
 
 ## 📜 License
 This project is open-source and created for educational and practical agentic AI engineering.

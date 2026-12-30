@@ -64,6 +64,10 @@ class ReActAgent:
         math_expr = self._extract_math_expression(query)
         if math_expr or any(k in query_lower for k in ["calculate", "multiply", "divide", "add", "subtract", "+", "-", "*", "/", "×"]):
             expr = math_expr if math_expr else query
+            if math_expr:
+                # Normalize symbols so CalculatorTool accepts queries like "25 × 4", "25 x 4", or "10 ÷ 2"
+                expr = expr.replace("×", "*").replace("÷", "/").replace("^", "**")
+                expr = expr.replace("x", "*").replace("X", "*")
             return {
                 "thought": "Mathematical question hai. Calculator tool execute hoga.",
                 "action": "calculator",
@@ -93,17 +97,32 @@ class ReActAgent:
         elif tool_name == "country_api":
             data = observation.get("data")
             if data:
-                return (
-                    f"Information about {data.get('name')}:\n"
-                    f"  - Official Name: {data.get('official_name')}\n"
-                    f"  - Capital: {data.get('capital')}\n"
-                    f"  - Region: {data.get('region')} ({data.get('subregion')})\n"
-                    f"  - Population: {data.get('population'):,}\n"
-                    f"  - Area: {data.get('area_sq_km'):,} sq km\n"
-                    f"  - Currencies: {data.get('currencies')}\n"
-                    f"  - Languages: {data.get('languages')}\n"
-                    f"  - Flag: {data.get('flag')}"
-                )
+                country_name = data.get("country") or data.get("name") or "Unknown"
+                population = data.get("population", "Unknown")
+                if isinstance(population, (int, float)):
+                    population = f"{population:,}"
+                area = data.get("area_km2", data.get("area_sq_km", "Unknown"))
+                if isinstance(area, (int, float)):
+                    area = f"{area:,} sq km"
+                elif area != "Unknown":
+                    area = f"{area} sq km"
+                currencies = data.get("currencies", "Unknown")
+                if isinstance(currencies, list):
+                    currencies = ", ".join(currencies) if currencies else "Unknown"
+                languages = data.get("languages", "Unknown")
+                if isinstance(languages, list):
+                    languages = ", ".join(languages) if languages else "Unknown"
+
+                lines = [
+                    f"Information about {country_name}:",
+                    f"  - Capital: {data.get('capital', 'Unknown')}",
+                    f"  - Region: {data.get('region', 'Unknown')}",
+                    f"  - Population: {population}",
+                    f"  - Area: {area}",
+                    f"  - Currencies: {currencies}",
+                    f"  - Languages: {languages}",
+                ]
+                return "\n".join(lines)
             return f"Could not retrieve structured country information: {observation.get('error')}"
 
         return str(observation)
@@ -140,13 +159,18 @@ class ReActAgent:
             else:
                 # Support simulating initial error for testing reflection recovery (Example 3)
                 if simulate_initial_error and iteration == 1 and action == "country_api":
-                    observation = tool.execute(action_input, force_offline_fail=True)
+                    observation = {
+                        "success": False,
+                        "data": None,
+                        "error": "Simulated connection timeout (demo error recovery)."
+                    }
                 else:
                     observation = tool.execute(action_input)
 
             if self.verbose:
                 if observation.get("success"):
-                    obs_summary = observation.get("result") if "result" in observation else observation.get("data", {}).get("name", "Data received")
+                    data_obj = observation.get("data") or {}
+                    obs_summary = observation.get("result") if "result" in observation else data_obj.get("country") or data_obj.get("name", "Data received")
                     print(f"- Observe: Result received: {obs_summary}")
                 else:
                     print(f"- Observe: Error received: {observation.get('error')}")
@@ -206,6 +230,7 @@ class ReActAgent:
                     "trajectory": trajectory
                 }
 
+        exhausted_answer = f"Error: Max iterations ({self.max_iterations}) reached without finding a valid answer."
         if self.verbose:
             print(f"Final Answer: {exhausted_answer}")
         return {

@@ -97,7 +97,7 @@ class ReflectionEngine:
         suggested_correction = observation.get("suggested_correction")
 
         if success and data:
-            country_name = data.get("name", "Target country")
+            country_name = data.get("country") or data.get("name") or "Target country"
             source = observation.get("source", "API")
             return ReflectionResult(
                 is_valid=True,
